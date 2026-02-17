@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Long Term Rental Property Calculator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            sage: '#6B7E59',
+                            darkGreen: '#2E5638',
+                            red: '#E7543C',
+                            beige: '#E8E6DD',
+                            greyGreen: '#82877D',
+                            darkGrey: '#52554E',
+                            black: '#000000',
+                            white: '#FFFFFF',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #E8E6DD; color: #52554E; }
+        .table-container { overflow-x: auto; max-height: 500px; overflow-y: auto; scrollbar-width: thin; }
+        th { position: sticky; top: 0; background: #F3F4F6; z-index: 10; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #E8E6DD; }
+        ::-webkit-scrollbar-thumb { background: #82877D; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6B7E59; }
+
+        .btn-primary { 
+            background-color: #2E5638; color: white; 
+            transition: all 0.2s; 
+        }
+        .btn-primary:hover { background-color: #6B7E59; }
+        
+        .input-field {
+            width: 100%; 
+            border: 1px solid #82877D; 
+            border-radius: 0.375rem; 
+            padding: 0.6rem; 
+            font-size: 0.95rem;
+            background-color: white;
+            color: #000000;
+        }
+        .input-field:focus { 
+            outline: none; 
+            border-color: #2E5638; 
+            ring: 2px solid #6B7E59; 
+        }
+        .input-label {
+            display: block; 
+            font-size: 0.85rem; 
+            font-weight: 600; 
+            color: #2E5638; 
+            margin-bottom: 0.35rem;
+        }
+
+        /* Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #2E5638;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #82877D;
+            border-radius: 2px;
+        }
+        input[type=range]:focus::-webkit-slider-runnable-track {
+            background: #6B7E59;
+        }
+        /* Fade In Animation */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fadeIn {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useRef, useCallback } = React;
+
+        // --- ICONS (Inline SVG to prevent React/DOM conflicts) ---
+        const Icon = ({ path, className = "w-5 h-5" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {path}
+            </svg>
+        );
+
+        const Icons = {
+            Home: (props) => <Icon {...props} path={<><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></>} />,
+            Banknote: (props) => <Icon {...props} path={<><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></>} />,
+            Settings: (props) => <Icon {...props} path={<><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.35a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></>} />,
+            TrendingUp: (props) => <Icon {...props} path={<><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></>} />,
+            CheckCircle: (props) => <Icon {...props} path={<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></>} />,
+            Sliders: (props) => <Icon {...props} path={<><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="1" x2="7" y1="14" y2="14"/><line x1="9" x2="15" y1="8" y2="8"/><line x1="17" x2="23" y1="16" y2="16"/></>} />,
+            ChevronDown: (props) => <Icon {...props} path={<path d="m6 9 6 6 6-6"/>} />,
+            Calculator: (props) => <Icon {...props} path={<><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></>} />,
+            AlertCircle: (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></>} />,
+            Download: (props) => <Icon {...props} path={<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></>} />,
+            BarChart2: (props) => <Icon {...props} path={<><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></>} />,
+            Calendar: (props) => <Icon {...props} path={<><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></>} />
+        };
+
+        // --- COMPONENTS ---
+
+        const LineChart = ({ data, width = 800, height = 400 }) => {
+            const [hoverData, setHoverData] = useState(null);
+            
+            if (!data || data.length === 0) return null;
+
+            // Safe Min/Max calculation to prevent Infinity issues if data is corrupt
+            const cleanData = data.filter(d => isFinite(d.value));
+            if (cleanData.length === 0) return null;
+
+            const padding = 50;
+            const chartWidth = width - padding * 2;
+            const chartHeight = height - padding * 2;
+
+            const minX = 0;
+            const maxX = 30; 
+            
+            const minY = Math.min(0, ...cleanData.map(d => d.value)); 
+            const maxY = Math.max(...cleanData.map(d => d.value));
+            const rangeY = maxY - minY || 1; 
+
+            const getX = (year) => padding + (year / maxX) * chartWidth;
+            const getY = (val) => padding + chartHeight - ((val - minY) / rangeY) * chartHeight;
+
+            let pathD = `M ${getX(cleanData[0].year)} ${getY(cleanData[0].value)}`;
+            cleanData.forEach((d, i) => {
+                if (i === 0) return;
+                pathD += ` L ${getX(d.year)} ${getY(d.value)}`;
+            });
+
+            const zeroY = getY(0);
+
+            const handleMouseMove = (e) => {
+                const rect = e.target.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                let year = Math.round(((x - padding) / chartWidth) * maxX);
+                year = Math.max(1, Math.min(30, year));
+
+                const point = cleanData.find(d => d.year === year);
+                if (point) {
+                    setHoverData({
+                        x: getX(year),
+                        y: getY(point.value),
+                        year: year,
+                        value: point.value
+                    });
+                }
+            };
+
+            const handleMouseLeave = () => {
+                setHoverData(null);
+            };
+
+            return (
+                <div className="w-full overflow-hidden bg-white rounded-lg shadow-sm border border-brand-greyGreen p-4">
+                    <div className="flex justify-between items-center mb-4">
+                        <h3 className="text-brand-darkGreen font-bold">Annual Cash Flow (Year 1 - 30)</h3>
+                        {hoverData ? (
+                            <div className="text-sm font-mono text-brand-darkGreen bg-brand-beige px-2 py-1 rounded">
+                                Year {hoverData.year}: {formatCurrency(hoverData.value)}
+                            </div>
+                        ) : (
+                            <div className="text-sm text-brand-greyGreen">Hover for details</div>
+                        )}
+                    </div>
+                    
+                    <div className="flex justify-center relative">
+                        <svg 
+                            viewBox={`0 0 ${width} ${height}`} 
+                            className="w-full h-auto max-w-4xl touch-none"
+                            onMouseMove={handleMouseMove}
+                            onMouseLeave={handleMouseLeave}
+                            style={{ cursor: 'crosshair' }}
+                        >
+                            {[0, 0.25, 0.5, 0.75, 1].map(pct => {
+                                const y = padding + chartHeight - (pct * chartHeight);
+                                return <line key={pct} x1={padding} y1={y} x2={width - padding} y2={y} stroke="#E5E7EB" strokeWidth="1" />
+                            })}
+                            
+                            {minY < 0 && (
+                                <line x1={padding} y1={zeroY} x2={width - padding} y2={zeroY} stroke="#82877D" strokeWidth="2" strokeDasharray="4 4" />
+                            )}
+
+                            <path d={pathD} fill="none" stroke="#2E5638" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none" />
+                            
+                            {hoverData && (
+                                <g className="pointer-events-none">
+                                    <line x1={hoverData.x} y1={padding} x2={hoverData.x} y2={height - padding} stroke="#E7543C" strokeWidth="1" strokeDasharray="4 4" />
+                                    <circle cx={hoverData.x} cy={hoverData.y} r="6" fill="#E7543C" stroke="white" strokeWidth="2" />
+                                </g>
+                            )}
+
+                            {[1, 5, 10, 15, 20, 25, 30].map(yr => (
+                                <text key={yr} x={getX(yr)} y={height - 15} textAnchor="middle" fontSize="12" fill="#52554E">Y{yr}</text>
+                            ))}
+                            
+                            <text x={padding - 10} y={getY(maxY)} textAnchor="end" dominantBaseline="middle" fontSize="12" fill="#52554E">{formatCurrencyCompact(maxY)}</text>
+                            <text x={padding - 10} y={getY(minY)} textAnchor="end" dominantBaseline="middle" fontSize="12" fill="#52554E">{formatCurrencyCompact(minY)}</text>
+                        </svg>
+                    </div>
+                </div>
+            );
+        };
+
+        const SliderInput = ({ label, name, value, onChange, min = 0, max, step = 1, placeholder, unit = "" }) => {
+            return (
+                <div className="mb-1">
+                    <label className="input-label flex justify-between">
+                        <span>{label}</span>
+                        {unit && <span className="text-brand-greyGreen text-xs font-normal">{unit}</span>}
+                    </label>
+                    <div className="flex items-center gap-3">
+                        <div className="flex-grow relative">
+                            <input 
+                                type="number" 
+                                name={name} 
+                                value={value} 
+                                onChange={onChange} 
+                                placeholder={placeholder} 
+                                className="input-field" 
+                            />
+                        </div>
+                        {max !== undefined && (
+                            <div className="w-24 hidden md:block pt-2">
+                                <input 
+                                    type="range" 
+                                    name={name}
+                                    min={min} 
+                                    max={max} 
+                                    step={step} 
+                                    value={value || 0} 
+                                    onChange={onChange}
+                                    className="w-full"
+                                />
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const Accordion = ({ title, children, defaultOpen = false, icon }) => {
+            const [isOpen, setIsOpen] = useState(defaultOpen);
+            return (
+                <div className="bg-white border border-brand-greyGreen rounded-lg overflow-hidden mb-4 shadow-sm">
+                    <button 
+                        onClick={() => setIsOpen(!isOpen)}
+                        className="w-full flex items-center justify-between p-4 bg-white hover:bg-brand-beige transition-colors text-left"
+                    >
+                        <div className="flex items-center gap-3">
+                            {icon && <span className="text-brand-darkGreen">{icon}</span>}
+                            <span className="font-bold text-brand-darkGreen text-lg">{title}</span>
+                        </div>
+                        <div className={`transform transition-transform duration-200 text-brand-sage ${isOpen ? 'rotate-180' : ''}`}>
+                            <Icons.ChevronDown className="w-5 h-5" />
+                        </div>
+                    </button>
+                    {isOpen && (
+                        <div className="p-4 border-t border-brand-beige bg-white animate-fadeIn">
+                            {children}
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // --- LOGIC HELPERS ---
+
+        function calculateIRR(cashFlows, guess = 0.1) {
+            const maxIter = 1000;
+            const precision = 1e-7;
+            let rate = guess;
+
+            for (let i = 0; i < maxIter; i++) {
+                let npv = 0;
+                let derivative = 0;
+                for (let t = 0; t < cashFlows.length; t++) {
+                    const factor = Math.pow(1 + rate, t);
+                    npv += cashFlows[t] / factor;
+                    if (t > 0) {
+                        derivative -= (t * cashFlows[t]) / (factor * (1 + rate));
+                    }
+                }
+                if (Math.abs(npv) < precision) return rate;
+                if (Math.abs(derivative) < precision) return null;
+                const newRate = rate - npv / derivative;
+                if (Math.abs(newRate - rate) < precision) return newRate;
+                rate = newRate;
+            }
+            return null;
+        }
+
+        const formatCurrency = (val) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(isFinite(val) ? val : 0);
+        const formatCurrencyCompact = (val) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: "compact", maximumFractionDigits: 1 }).format(isFinite(val) ? val : 0);
+        const formatPercent = (val) => new Intl.NumberFormat('en-US', { style: 'percent', minimumFractionDigits: 2 }).format(isFinite(val) ? val : 0);
+        const formatDecimal = (val) => new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(isFinite(val) ? val : 0);
+
+        // --- MAIN APPLICATION ---
+
+        function App() {
+            // State for Inputs
+            const [requiredInputs, setRequiredInputs] = useState({
+                purchasePrice: '',
+                rehabCosts: '',
+                arv: '',
+                downPaymentRate: '',
+                mortgageRate: '',    
+                loanDurationYears: '',
+                grossMonthlyRent: '',
+                annualPropertyTaxes: ''
+            });
+
+            const [optionalInputs, setOptionalInputs] = useState({
+                purchaseClosingCostsRate: 3, // %
+                pmiRate: 0.6, // %
+                hoaFees: 0,
+                insuranceRate: 0.6, // %
+                ownerUtilities: 50,
+                vacancyRate: 5, // %
+                repairsMaintenanceRate: 5, // %
+                capExRate: 5, // %
+                propertyManagementRate: 9, // %
+                homeValueAppreciation: 3, // %
+                rentalIncomeAppreciation: 3, // %
+                costsInflation: 3, // %
+                saleClosingCostsRate: 8 // %
+            });
+
+            const [showOptional, setShowOptional] = useState(false);
+            const [hasRun, setHasRun] = useState(false);
+            
+            // Results State
+            const [monthlyData, setMonthlyData] = useState([]);
+            const [yearlyData, setYearlyData] = useState([]);
+            const [summary, setSummary] = useState({});
+            const [error, setError] = useState('');
+
+            // Handlers
+            const handleRequiredChange = (e) => {
+                const { name, value } = e.target;
+                setRequiredInputs(prev => ({ ...prev, [name]: value }));
+                if (error && value) setError('');
+            };
+
+            const handleOptionalChange = (e) => {
+                const { name, value } = e.target;
+                setOptionalInputs(prev => ({ ...prev, [name]: value }));
+            };
+
+            // Download CSV
+            const handleDownload = () => {
+                if (!yearlyData.length) return;
+
+                const headers = [
+                    "Year", "Annual Cash Flow", "CoC Return", "Avg Home Value", "Annual NOI", "Cap Rate", "Debt Service", "DSCR", "Profit If Sold", "IRR (If Sold)"
+                ];
+
+                const csvContent = [
+                    headers.join(","),
+                    ...yearlyData.map(row => [
+                        row.year,
+                        row.annualCashFlow,
+                        (row.coc * 100).toFixed(2) + "%",
+                        row.avgHomeValue,
+                        row.annualNOI,
+                        (row.capRate * 100).toFixed(2) + "%",
+                        row.annualDebtService,
+                        row.dscr.toFixed(2),
+                        row.profitIfSold,
+                        row.irr ? (row.irr * 100).toFixed(2) + "%" : ""
+                    ].join(","))
+                ].join("\n");
+
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.setAttribute("href", url);
+                link.setAttribute("download", "rental_property_analysis.csv");
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+
+            // Calculation Logic Wrapper
+            const runCalculations = useCallback(() => {
+                // Parse Inputs & Default to 0 if invalid
+                const inputs = {
+                    purchasePrice: parseFloat(requiredInputs.purchasePrice) || 0,
+                    rehabCosts: parseFloat(requiredInputs.rehabCosts) || 0,
+                    arv: parseFloat(requiredInputs.arv) || 0,
+                    downPaymentRate: (parseFloat(requiredInputs.downPaymentRate) || 0) / 100,
+                    mortgageRate: (parseFloat(requiredInputs.mortgageRate) || 0) / 100,
+                    loanDurationYears: parseFloat(requiredInputs.loanDurationYears) || 0,
+                    grossMonthlyRent: parseFloat(requiredInputs.grossMonthlyRent) || 0,
+                    annualPropertyTaxes: parseFloat(requiredInputs.annualPropertyTaxes) || 0,
+                    
+                    purchaseClosingCostsRate: (parseFloat(optionalInputs.purchaseClosingCostsRate) || 0) / 100,
+                    hoaFees: parseFloat(optionalInputs.hoaFees) || 0,
+                    insuranceRate: (parseFloat(optionalInputs.insuranceRate) || 0) / 100,
+                    ownerUtilities: parseFloat(optionalInputs.ownerUtilities) || 0,
+                    vacancyRate: (parseFloat(optionalInputs.vacancyRate) || 0) / 100,
+                    repairsMaintenanceRate: (parseFloat(optionalInputs.repairsMaintenanceRate) || 0) / 100,
+                    capExRate: (parseFloat(optionalInputs.capExRate) || 0) / 100,
+                    propertyManagementRate: (parseFloat(optionalInputs.propertyManagementRate) || 0) / 100,
+                    
+                    homeValueAppreciation: (parseFloat(optionalInputs.homeValueAppreciation) || 0) / 100,
+                    rentalIncomeAppreciation: (parseFloat(optionalInputs.rentalIncomeAppreciation) || 0) / 100,
+                    costsInflation: (parseFloat(optionalInputs.costsInflation) || 0) / 100,
+                    saleClosingCostsRate: (parseFloat(optionalInputs.saleClosingCostsRate) || 0) / 100
+                };
+
+                // Critical Validation for Real-time Updates (Prevent crash on cleared inputs)
+                if (inputs.loanDurationYears <= 0 || inputs.purchasePrice <= 0) {
+                    return; // Pause calculations until valid inputs are present
+                }
+
+                const data = [];
+                const yearly = [];
+                
+                const downPayment = inputs.purchasePrice * inputs.downPaymentRate;
+                const purchaseClosingCosts = inputs.purchasePrice * inputs.purchaseClosingCostsRate;
+                const totalCashInvested = downPayment + purchaseClosingCosts + inputs.rehabCosts;
+
+                const initialLoanBalance = inputs.purchasePrice * (1 - inputs.downPaymentRate);
+                const monthlyRate = inputs.mortgageRate / 12;
+                const totalMonths = inputs.loanDurationYears * 12;
+                let monthlyPI = 0;
+                
+                // Safe Mortgage Calculation
+                if (totalMonths > 0) {
+                     if (monthlyRate > 0) {
+                        monthlyPI = initialLoanBalance * (monthlyRate * Math.pow(1 + monthlyRate, totalMonths)) / (Math.pow(1 + monthlyRate, totalMonths) - 1);
+                    } else {
+                        monthlyPI = initialLoanBalance / totalMonths;
+                    }
+                }
+
+                let prevLoanBalance = initialLoanBalance;
+                const initialTaxesMo = inputs.annualPropertyTaxes / 12;
+                const initialInsuranceMo = (inputs.arv * inputs.insuranceRate) / 12; 
+                const initialRepairsMo = inputs.grossMonthlyRent * inputs.repairsMaintenanceRate;
+                const initialCapExMo = inputs.grossMonthlyRent * inputs.capExRate;
+                
+                const inflationMonthlyFactor = Math.pow(1 + inputs.costsInflation, 1/12);
+                const appreciationMonthlyFactor = Math.pow(1 + inputs.homeValueAppreciation, 1/12);
+                
+                let prevHomeValue = inputs.arv;
+                let currentTaxes = initialTaxesMo;
+                let currentInsurance = initialInsuranceMo;
+                let currentHOA = inputs.hoaFees; 
+                let currentUtilities = inputs.ownerUtilities;
+                let currentRepairs = initialRepairsMo;
+                let currentCapEx = initialCapExMo;
+                let currentGrossRent = inputs.grossMonthlyRent;
+
+                for (let m = 1; m <= 360; m++) {
+                    if (m > 1 && (m - 1) % 12 === 0) currentGrossRent = currentGrossRent * (1 + inputs.rentalIncomeAppreciation);
+
+                    const vacancyAmount = currentGrossRent * inputs.vacancyRate;
+                    const egi = currentGrossRent - vacancyAmount;
+
+                    if (m > 1) {
+                        currentTaxes *= inflationMonthlyFactor;
+                        currentInsurance *= inflationMonthlyFactor;
+                        currentHOA *= inflationMonthlyFactor;
+                        currentUtilities *= inflationMonthlyFactor;
+                        currentRepairs *= inflationMonthlyFactor;
+                        currentCapEx *= inflationMonthlyFactor;
+                    }
+
+                    const propManagement = egi * inputs.propertyManagementRate;
+                    const totalOpEx = currentTaxes + currentInsurance + currentHOA + currentUtilities + currentRepairs + currentCapEx + propManagement;
+                    const noi = egi - totalOpEx;
+
+                    const interestPayment = prevLoanBalance * monthlyRate;
+                    let principalPayment = monthlyPI - interestPayment;
+                    if (prevLoanBalance <= 0) { principalPayment = 0; monthlyPI = 0; } 
+                    else if (principalPayment > prevLoanBalance) { principalPayment = prevLoanBalance; monthlyPI = principalPayment + interestPayment; }
+                    
+                    const debtService = interestPayment + principalPayment;
+                    const cashFlow = noi - debtService;
+                    const endingLoanBalance = prevLoanBalance - principalPayment;
+
+                    let currentHomeValue = prevHomeValue;
+                    if (m > 1) currentHomeValue = prevHomeValue * appreciationMonthlyFactor;
+                    
+                    const saleClosingCosts = currentHomeValue * inputs.saleClosingCostsRate;
+                    const netProceeds = currentHomeValue - saleClosingCosts - endingLoanBalance;
+
+                    data.push({
+                        month: m,
+                        year: Math.ceil(m / 12),
+                        grossRent: currentGrossRent,
+                        egi: egi,
+                        totalOpEx: totalOpEx,
+                        noi: noi,
+                        debtService: debtService,
+                        cashFlow: cashFlow,
+                        homeValue: currentHomeValue,
+                        netProceedsIfSold: netProceeds
+                    });
+
+                    prevLoanBalance = endingLoanBalance;
+                    prevHomeValue = currentHomeValue;
+                }
+
+                const initialNetProceeds = inputs.arv - (inputs.arv * inputs.saleClosingCostsRate) - initialLoanBalance;
+                const initialProfitIfSold = initialNetProceeds - totalCashInvested;
+                yearly.push({
+                    year: 0,
+                    annualCashFlow: -totalCashInvested,
+                    coc: 0,
+                    avgHomeValue: inputs.arv,
+                    annualNOI: 0,
+                    capRate: 0,
+                    annualDebtService: 0,
+                    dscr: 0,
+                    profitIfSold: initialProfitIfSold,
+                    irr: 0
+                });
+
+                for (let y = 1; y <= 30; y++) {
+                    const yearRows = data.filter(d => d.year === y);
+                    const annualCashFlow = yearRows.reduce((sum, r) => sum + r.cashFlow, 0);
+                    const annualNOI = yearRows.reduce((sum, r) => sum + r.noi, 0);
+                    const annualDebtService = yearRows.reduce((sum, r) => sum + r.debtService, 0);
+                    const avgHomeValue = yearRows.reduce((sum, r) => sum + r.homeValue, 0) / yearRows.length;
+                    const avgNetProceeds = yearRows.reduce((sum, r) => sum + r.netProceedsIfSold, 0) / yearRows.length;
+                    const profitIfSold = avgNetProceeds - totalCashInvested;
+                    const netProceedsEndOfYear = yearRows[yearRows.length - 1].netProceedsIfSold;
+
+                    const coc = annualCashFlow / totalCashInvested;
+                    const capRate = annualNOI / avgHomeValue;
+                    const dscr = annualDebtService === 0 ? 0 : annualNOI / annualDebtService;
+
+                    let irrStream = [-totalCashInvested];
+                    for (let pastY = 1; pastY <= y; pastY++) {
+                        const pastYearRows = data.filter(d => d.year === pastY);
+                        const pastAnnualCF = pastYearRows.reduce((sum, r) => sum + r.cashFlow, 0);
+                        if (pastY === y) irrStream.push(pastAnnualCF + netProceedsEndOfYear);
+                        else irrStream.push(pastAnnualCF);
+                    }
+                    const irr = calculateIRR(irrStream);
+
+                    yearly.push({
+                        year: y,
+                        annualCashFlow,
+                        coc,
+                        avgHomeValue,
+                        annualNOI,
+                        capRate,
+                        annualDebtService,
+                        dscr,
+                        profitIfSold,
+                        irr: irr
+                    });
+                }
+
+                setMonthlyData(data);
+                setYearlyData(yearly);
+                setSummary({ totalCashInvested });
+            }, [requiredInputs, optionalInputs]);
+
+            useEffect(() => {
+                if (hasRun) {
+                    runCalculations();
+                }
+            }, [requiredInputs, optionalInputs, hasRun, runCalculations]);
+
+            const handleCalculate = () => {
+                const requiredFields = [
+                    'purchasePrice', 'rehabCosts', 'arv', 'downPaymentRate', 
+                    'mortgageRate', 'loanDurationYears', 'grossMonthlyRent', 'annualPropertyTaxes'
+                ];
+                const missing = requiredFields.filter(f => requiredInputs[f] === '' || requiredInputs[f] === null);
+                
+                if (missing.length > 0) {
+                    setError('Please fill in all required fields to calculate.');
+                    window.scrollTo(0,0);
+                    return;
+                }
+
+                setError('');
+                setHasRun(true); 
+            };
+
+            return (
+                <div className="max-w-7xl mx-auto p-4 md:p-8 space-y-8 min-h-screen">
+                    <div className="flex flex-col md:flex-row justify-between items-center border-b-2 border-brand-sage pb-6 gap-4">
+                        <div>
+                            <h1 className="text-3xl md:text-4xl font-bold text-brand-darkGreen tracking-tight">Rental Property Calculator</h1>
+                            <p className="text-brand-greyGreen mt-2 text-lg">Detailed Long-Term Analysis Model</p>
+                        </div>
+                        {hasRun && (
+                             <button 
+                                onClick={handleDownload}
+                                className="flex items-center gap-2 bg-white border border-brand-darkGreen text-brand-darkGreen px-4 py-2 rounded-lg hover:bg-brand-beige transition-colors shadow-sm"
+                            >
+                                <Icons.Download className="w-4 h-4" /> Export CSV
+                            </button>
+                        )}
+                    </div>
+
+                    {error && (
+                        <div className="bg-brand-red/10 border border-brand-red text-brand-red px-4 py-3 rounded-md flex items-center gap-2 animate-pulse">
+                            <Icons.AlertCircle className="w-5 h-5" />
+                            {error}
+                        </div>
+                    )}
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+                        <div className="lg:col-span-2 space-y-6">
+                            <div className="bg-white p-6 rounded-lg shadow-md border-l-4 border-brand-darkGreen">
+                                <h2 className="text-xl font-bold text-brand-darkGreen mb-4 flex items-center gap-2">
+                                    <Icons.CheckCircle className="w-5 h-5" /> Required Inputs
+                                </h2>
+                                
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                                    <SliderInput label="Purchase Price" name="purchasePrice" value={requiredInputs.purchasePrice} onChange={handleRequiredChange} max={2000000} step={1000} placeholder="e.g. 315000" unit="$" />
+                                    <SliderInput label="Rehab Costs" name="rehabCosts" value={requiredInputs.rehabCosts} onChange={handleRequiredChange} max={200000} step={500} placeholder="e.g. 30000" unit="$" />
+                                    <SliderInput label="After Repair Value" name="arv" value={requiredInputs.arv} onChange={handleRequiredChange} max={2500000} step={1000} placeholder="e.g. 345000" unit="$" />
+                                    <SliderInput label="Down Payment" name="downPaymentRate" value={requiredInputs.downPaymentRate} onChange={handleRequiredChange} max={100} step={1} placeholder="e.g. 20" unit="%" />
+                                    <SliderInput label="Mortgage Rate" name="mortgageRate" value={requiredInputs.mortgageRate} onChange={handleRequiredChange} max={15} step={0.125} placeholder="e.g. 6.5" unit="%" />
+                                    <SliderInput label="Loan Duration" name="loanDurationYears" value={requiredInputs.loanDurationYears} onChange={handleRequiredChange} max={40} step={1} placeholder="e.g. 30" unit="Yrs" />
+                                    <SliderInput label="Monthly Rent" name="grossMonthlyRent" value={requiredInputs.grossMonthlyRent} onChange={handleRequiredChange} max={20000} step={50} placeholder="e.g. 3000" unit="$" />
+                                    <SliderInput label="Annual Taxes" name="annualPropertyTaxes" value={requiredInputs.annualPropertyTaxes} onChange={handleRequiredChange} max={30000} step={100} placeholder="e.g. 4000" unit="$" />
+                                </div>
+                            </div>
+
+                            <div className="bg-white rounded-lg shadow-sm border border-brand-greyGreen overflow-hidden">
+                                <button 
+                                    onClick={() => setShowOptional(!showOptional)}
+                                    className="w-full flex justify-between items-center p-4 bg-brand-beige hover:bg-opacity-80 transition-colors"
+                                >
+                                    <span className="font-bold text-brand-darkGreen flex items-center gap-2">
+                                        <Icons.Sliders className="w-4 h-4" /> Advanced / Optional Assumptions
+                                    </span>
+                                    <span className={`transform transition-transform ${showOptional ? 'rotate-180' : ''}`}>
+                                        <Icons.ChevronDown className="w-5 h-5 text-brand-sage" />
+                                    </span>
+                                </button>
+                                
+                                {showOptional && (
+                                    <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 animate-fadeIn border-t border-brand-greyGreen">
+                                        <SliderInput label="Closing Costs" name="purchaseClosingCostsRate" value={optionalInputs.purchaseClosingCostsRate} onChange={handleOptionalChange} max={10} step={0.1} unit="%" />
+                                        <SliderInput label="Insurance Rate" name="insuranceRate" value={optionalInputs.insuranceRate} onChange={handleOptionalChange} max={3} step={0.1} unit="% ARV" />
+                                        <SliderInput label="HOA Fees" name="hoaFees" value={optionalInputs.hoaFees} onChange={handleOptionalChange} max={1000} step={10} unit="$/mo" />
+                                        <SliderInput label="Owner Utilities" name="ownerUtilities" value={optionalInputs.ownerUtilities} onChange={handleOptionalChange} max={1000} step={10} unit="$/mo" />
+                                        
+                                        <div className="md:col-span-2 border-t border-brand-beige my-2"></div>
+                                        
+                                        <SliderInput label="Vacancy Rate" name="vacancyRate" value={optionalInputs.vacancyRate} onChange={handleOptionalChange} max={20} step={0.5} unit="%" />
+                                        <SliderInput label="Repairs & Maint" name="repairsMaintenanceRate" value={optionalInputs.repairsMaintenanceRate} onChange={handleOptionalChange} max={20} step={0.5} unit="%" />
+                                        <SliderInput label="CapEx" name="capExRate" value={optionalInputs.capExRate} onChange={handleOptionalChange} max={20} step={0.5} unit="%" />
+                                        <SliderInput label="Prop Mgmt" name="propertyManagementRate" value={optionalInputs.propertyManagementRate} onChange={handleOptionalChange} max={20} step={0.5} unit="%" />
+                                        
+                                        <div className="md:col-span-2 border-t border-brand-beige my-2"></div>
+                                        
+                                        <SliderInput label="Home Appreciation" name="homeValueAppreciation" value={optionalInputs.homeValueAppreciation} onChange={handleOptionalChange} max={10} step={0.1} unit="%" />
+                                        <SliderInput label="Rent Growth" name="rentalIncomeAppreciation" value={optionalInputs.rentalIncomeAppreciation} onChange={handleOptionalChange} max={10} step={0.1} unit="%" />
+                                        <SliderInput label="Expense Inflation" name="costsInflation" value={optionalInputs.costsInflation} onChange={handleOptionalChange} max={10} step={0.1} unit="%" />
+                                        <SliderInput label="Sale Costs" name="saleClosingCostsRate" value={optionalInputs.saleClosingCostsRate} onChange={handleOptionalChange} max={15} step={0.1} unit="%" />
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="lg:col-span-1">
+                            <div className="bg-brand-beige p-6 rounded-lg border border-brand-greyGreen sticky top-4 transition-all duration-300">
+                                <h3 className="font-bold text-brand-darkGreen mb-4">
+                                    {hasRun ? "Live Results" : "Ready to Calculate?"}
+                                </h3>
+                                
+                                {!hasRun && (
+                                    <p className="text-sm text-brand-darkGrey mb-6">Enter your property details on the left, then calculate your projected returns.</p>
+                                )}
+
+                                <button 
+                                    onClick={handleCalculate}
+                                    className={`w-full btn-primary py-3 rounded-lg font-bold text-lg shadow-lg flex justify-center items-center gap-2 ${hasRun ? 'opacity-50 cursor-default' : ''}`}
+                                    disabled={hasRun}
+                                >
+                                    {hasRun ? "Real-time Mode Active" : "Calculate Returns"} 
+                                    {!hasRun && <Icons.Calculator className="w-5 h-5" />}
+                                </button>
+                                
+                                {hasRun && (
+                                    <div className="mt-8 pt-6 border-t border-brand-greyGreen animate-fadeIn">
+                                        <p className="text-xs uppercase tracking-wider font-bold text-brand-greyGreen mb-2">Upfront Cash Invested</p>
+                                        <p className="text-3xl font-bold text-brand-darkGreen">{formatCurrency(summary.totalCashInvested)}</p>
+                                        
+                                        <p className="text-xs uppercase tracking-wider font-bold text-brand-greyGreen mt-6 mb-2">Year 1 Cash Flow</p>
+                                        <p className={`text-2xl font-bold ${yearlyData[1]?.annualCashFlow >= 0 ? 'text-brand-sage' : 'text-brand-red'}`}>
+                                            {formatCurrency(yearlyData[1]?.annualCashFlow || 0)}
+                                        </p>
+
+                                        <p className="text-xs uppercase tracking-wider font-bold text-brand-greyGreen mt-6 mb-2">Year 1 CoC Return</p>
+                                        <p className={`text-2xl font-bold ${yearlyData[1]?.coc >= 0 ? 'text-brand-sage' : 'text-brand-red'}`}>
+                                            {formatPercent(yearlyData[1]?.coc || 0)}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {hasRun && (
+                        <div className="space-y-8 animate-fadeIn">
+                            <div className="border-t-2 border-brand-sage my-8"></div>
+
+                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                                <div className="lg:col-span-2">
+                                    <LineChart 
+                                        data={yearlyData.filter(d => d.year > 0).map(d => ({ year: d.year, value: d.annualCashFlow }))} 
+                                    />
+                                </div>
+
+                                <div className="bg-white rounded-lg shadow-sm border border-brand-greyGreen p-4 overflow-hidden">
+                                    <h3 className="font-bold text-brand-darkGreen mb-4">Milestone Summary</h3>
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-sm">
+                                            <thead>
+                                                <tr className="border-b border-brand-beige">
+                                                    <th className="text-left py-2 text-brand-greyGreen">Year</th>
+                                                    <th className="text-right py-2 text-brand-greyGreen">Cash Flow</th>
+                                                    <th className="text-right py-2 text-brand-greyGreen">CoC</th>
+                                                    <th className="text-right py-2 text-brand-greyGreen">IRR</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {[1, 5, 10, 30].map(yr => {
+                                                    const row = yearlyData.find(d => d.year === yr);
+                                                    if (!row) return null;
+                                                    return (
+                                                        <tr key={yr} className="border-b border-brand-beige last:border-0 hover:bg-brand-beige/30">
+                                                            <td className="py-3 font-bold text-brand-darkGreen">Year {yr}</td>
+                                                            <td className="text-right py-3">{formatCurrency(row.annualCashFlow)}</td>
+                                                            <td className={`text-right py-3 ${row.coc >= 0 ? 'text-brand-sage' : 'text-brand-red'}`}>{formatPercent(row.coc)}</td>
+                                                            <td className="text-right py-3 font-mono">{row.irr ? formatPercent(row.irr) : '-'}</td>
+                                                        </tr>
+                                                    )
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <Accordion title="Annual Return Metrics (Years 1-30)" icon={<Icons.BarChart2 className="w-5 h-5 text-brand-darkGreen" />}>
+                                    <div className="table-container">
+                                        <table className="w-full text-sm text-left">
+                                            <thead className="text-xs uppercase bg-brand-beige text-brand-darkGreen sticky top-0">
+                                                <tr>
+                                                    <th className="px-4 py-3">Year</th>
+                                                    <th className="px-4 py-3 text-right">IRR (Sold)</th>
+                                                    <th className="px-4 py-3 text-right">Cash Flow</th>
+                                                    <th className="px-4 py-3 text-right">CoC</th>
+                                                    <th className="px-4 py-3 text-right">Home Val</th>
+                                                    <th className="px-4 py-3 text-right">NOI</th>
+                                                    <th className="px-4 py-3 text-right">Cap Rate</th>
+                                                    <th className="px-4 py-3 text-right">Debt Svc</th>
+                                                    <th className="px-4 py-3 text-right">DSCR</th>
+                                                    <th className="px-4 py-3 text-right">Profit (Sold)</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-brand-beige">
+                                                {yearlyData.map((row) => (
+                                                    <tr key={row.year} className="hover:bg-brand-beige/20 transition-colors">
+                                                        <td className="px-4 py-2 font-bold text-brand-darkGreen">{row.year === 0 ? 'Acq.' : row.year}</td>
+                                                        <td className={`px-4 py-2 text-right font-bold ${row.irr >= 0 ? 'text-blue-600' : 'text-brand-red'}`}>
+                                                            {row.year === 0 ? '-' : (row.irr !== null ? formatPercent(row.irr) : 'N/A')}
+                                                        </td>
+                                                        <td className={`px-4 py-2 text-right font-mono ${row.annualCashFlow >= 0 ? '' : 'text-brand-red'}`}>{formatCurrency(row.annualCashFlow)}</td>
+                                                        <td className={`px-4 py-2 text-right ${row.coc >= 0 ? 'text-brand-sage' : 'text-brand-red'}`}>
+                                                            {row.year === 0 ? '-' : formatPercent(row.coc)}
+                                                        </td>
+                                                        <td className="px-4 py-2 text-right font-mono text-brand-greyGreen">{formatCurrencyCompact(row.avgHomeValue)}</td>
+                                                        <td className="px-4 py-2 text-right font-mono">{formatCurrencyCompact(row.annualNOI)}</td>
+                                                        <td className="px-4 py-2 text-right">{row.year === 0 ? '-' : formatPercent(row.capRate)}</td>
+                                                        <td className="px-4 py-2 text-right font-mono text-brand-greyGreen">{formatCurrencyCompact(row.annualDebtService)}</td>
+                                                        <td className="px-4 py-2 text-right">{row.year === 0 ? '-' : formatDecimal(row.dscr)}</td>
+                                                        <td className={`px-4 py-2 text-right font-mono font-bold ${row.profitIfSold >= 0 ? 'text-brand-sage' : 'text-brand-red'}`}>{formatCurrency(row.profitIfSold)}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </Accordion>
+
+                                <Accordion title="Monthly Data (Months 1-360)" icon={<Icons.Calendar className="w-5 h-5 text-brand-darkGreen" />}>
+                                    <div className="table-container">
+                                        <table className="w-full text-xs text-left">
+                                            <thead className="bg-brand-darkGreen text-brand-beige sticky top-0">
+                                                <tr>
+                                                    <th className="px-2 py-3 bg-brand-darkGreen">Mo</th>
+                                                    <th className="px-2 py-3 bg-brand-darkGreen">Rent</th>
+                                                    <th className="px-2 py-3 bg-brand-darkGreen">EGI</th>
+                                                    <th className="px-2 py-3 bg-brand-darkGreen border-l border-brand-sage">OpEx</th>
+                                                    <th className="px-2 py-3 bg-brand-darkGreen">NOI</th>
+                                                    <th className="px-2 py-3 bg-brand-darkGreen border-l border-brand-sage">Debt</th>
+                                                    <th className="px-2 py-3 bg-brand-darkGreen font-bold text-white">Cash Flow</th>
+                                                    <th className="px-2 py-3 bg-brand-darkGreen border-l border-brand-sage">Equity (Sold)</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-gray-200">
+                                                {monthlyData.map((row) => (
+                                                    <tr key={row.month} className="hover:bg-gray-50 font-mono">
+                                                        <td className="px-2 py-1 font-bold text-brand-darkGreen">{row.month}</td>
+                                                        <td className="px-2 py-1">{Math.round(row.grossRent)}</td>
+                                                        <td className="px-2 py-1 font-medium">{Math.round(row.egi)}</td>
+                                                        <td className="px-2 py-1 text-brand-red border-l border-gray-100">{Math.round(row.totalOpEx)}</td>
+                                                        <td className="px-2 py-1 text-brand-sage font-bold">{Math.round(row.noi)}</td>
+                                                        <td className="px-2 py-1 text-brand-greyGreen border-l border-gray-100">{Math.round(row.debtService)}</td>
+                                                        <td className={`px-2 py-1 font-bold border-l border-gray-100 ${row.cashFlow >= 0 ? 'text-brand-darkGreen bg-brand-sage/10' : 'text-brand-red bg-brand-red/5'}`}>{Math.round(row.cashFlow)}</td>
+                                                        <td className="px-2 py-1 text-purple-600 border-l border-gray-100">{Math.round(row.netProceedsIfSold)}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </Accordion>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
